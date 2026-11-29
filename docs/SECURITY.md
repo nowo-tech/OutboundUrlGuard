@@ -6,6 +6,7 @@
 - [Attack surface](#attack-surface)
 - [Threat model](#threat-model)
 - [Mitigations](#mitigations)
+- [Blocked address ranges](#blocked-address-ranges)
 - [What the caller must still do](#what-the-caller-must-still-do)
 - [Secrets and cryptography](#secrets-and-cryptography)
 - [Logging](#logging)
@@ -47,7 +48,7 @@ This bundle decides whether an outbound `http` or `https` URL is safe to open. I
 ## Mitigations
 
 - Schemes other than `http` and `https` are invalid.
-- Private, reserved, and blocked hostnames are rejected unless `allow_private` is true. "Private" means every address that is not globally reachable (`FILTER_FLAG_GLOBAL_RANGE`, RFC 6890: CGNAT `100.64.0.0/10`, benchmarking, documentation, `2001::/23`, …) plus multicast (`224.0.0.0/4`, `ff00::/8`), site-local `fec0::/10`, and local-use NAT64 `64:ff9b:1::/48`.
+- Private, reserved, and blocked hostnames are rejected unless `allow_private` is true. "Private" means every address PHP's filter flags reject (`FILTER_FLAG_NO_PRIV_RANGE`, `FILTER_FLAG_NO_RES_RANGE`, `FILTER_FLAG_GLOBAL_RANGE`: not globally reachable per RFC 6890) plus every subnet of Symfony's `IpUtils::PRIVATE_SUBNETS` merged with the bundle minimum list. See [Blocked address ranges](#blocked-address-ranges).
 - IPv4 literals are normalized the way curl and `inet_aton()` read them (`127.1`, `0177.0.0.1`, `0x7f.0.0.1`, `2130706433`) before they are classified. The IPv4 embedded in IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) IPv6 is classified as that IPv4, for literals and DNS answers alike.
 - The host is classified the way Symfony HttpClient will send it: non-ASCII hosts are mapped with IDNA UTS46 (same flags as HttpClient), so `１２７.０.０.１` is `127.0.0.1`. Without ext-intl or `symfony/polyfill-intl-idn`, non-ASCII hosts are rejected (HttpClient refuses them too). Hosts containing `%` (percent-encoding, IPv6 zone IDs such as `[fe80::1%25eth0]`), spaces, or control characters are rejected.
 - Hostnames must be valid syntax before any lookup: letters, digits, hyphens, underscores; labels of 1-63 characters that do not start or end with `-`; at most 253 characters; one optional trailing dot.
@@ -58,6 +59,74 @@ This bundle decides whether an outbound `http` or `https` URL is safe to open. I
 - `allow_private_resolver` only replaces the private-network switch. Metadata checks run before it is consulted, so a resolver returning true never unblocks metadata. The resolver is read on every call: there is no cached value that outlives a request in worker mode.
 - `dns_lookup` (default `null` = the bundled lookup) only replaces where DNS answers come from. Only answers that are real IP addresses (`FILTER_VALIDATE_IP`) are kept: host names, inet_aton forms, bracketed literals and non-strings are dropped in both `allow_private` modes, so a non-IP string can never become the pin (IL-L1). Each kept answer is reduced to its canonical IP (the IPv4 inside IPv4-mapped, NAT64 and 6to4 addresses), goes through the same private, reserved and metadata checks, and that canonical IP is what gets pinned. A lookup with no usable answer, or one that throws, fails closed with an `unsafe` "could not be resolved" decision (`inspect()` never throws, IL-I1). A service whose class does not implement `HostnameDnsLookupInterface` fails the container compile (IL-I2). URL-literal checks never consult the lookup, so a custom lookup cannot allow a private or metadata target nor switch the guard off. It is a test seam: a production lookup is trusted host code and owns its own timeout (`dns_timeout` applies to the bundled lookup only).
 - Defaults are deny-private and resolve-dns. Unknown config keys fail container compilation.
+
+## Blocked address ranges
+
+`PrivateNetworkTarget::isBlockedIp()` blocks an address when either check matches:
+
+1. PHP's `filter_var()` with `FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE | FILTER_FLAG_GLOBAL_RANGE` rejects it.
+2. It lies in a subnet of `PrivateNetworkTarget::blockedSubnets()`: `PrivateNetworkTarget::MINIMUM_BLOCKED_SUBNETS`
+   merged with `Symfony\Component\HttpFoundation\IpUtils::PRIVATE_SUBNETS` (normalised, without duplicates).
+
+Ranges a later Symfony release adds to `IpUtils::PRIVATE_SUBNETS` are blocked as soon as the host updates Symfony. The
+minimum list is a superset of the Symfony 8.2 constant, so hosts on Symfony 7.4 or 8.1 (whose constant lacks
+`192.0.0.0/24`, `192.88.99.0/24`, `224.0.0.0/4`, `100::/64` and `ff00::/8`) get the same protection. The bundle does
+its own CIDR match and never calls `IpUtils::checkIp()`, whose static result cache would grow in a kept-alive worker.
+
+Addresses are classified on their canonical form: inet_aton spellings (`127.1`, `0x7f.0.0.1`, `2130706433`) become
+dotted IPv4, and the IPv4 embedded in IPv4-mapped (`::ffff:0:0/96`), NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`)
+addresses is classified as that IPv4. `2002:c058:6301::1` is blocked (it embeds `192.88.99.1`), `2002:808:808::1`
+is not (it embeds `8.8.8.8`).
+
+| Range | Purpose | Symfony 7.4 / 8.1 | Symfony 8.2 | PHP filter flags |
+| --- | --- | :---: | :---: | :---: |
+| `0.0.0.0/8` | "This network" (RFC 791) | yes | yes | yes |
+| `10.0.0.0/8` | Private use (RFC 1918) | yes | yes | yes |
+| `100.64.0.0/10` | Shared address space, CGNAT (RFC 6598) | yes | yes | yes |
+| `127.0.0.0/8` | Loopback | yes | yes | yes |
+| `169.254.0.0/16` | Link-local (RFC 3927) | yes | yes | yes |
+| `172.16.0.0/12` | Private use (RFC 1918) | yes | yes | yes |
+| `192.0.0.0/24` | IETF protocol assignments (RFC 6890) | no | yes | yes |
+| `192.0.2.0/24` | Documentation (RFC 5737) | yes | yes | yes |
+| `192.88.99.0/24` | 6to4 relay anycast (RFC 3068, deprecated by RFC 7526) | no | yes | **no** |
+| `192.168.0.0/16` | Private use (RFC 1918) | yes | yes | yes |
+| `198.18.0.0/15` | Benchmarking (RFC 2544) | yes | yes | yes |
+| `198.51.100.0/24` | Documentation (RFC 5737) | yes | yes | yes |
+| `203.0.113.0/24` | Documentation (RFC 5737) | yes | yes | yes |
+| `224.0.0.0/4` | Multicast (RFC 5771) | no | yes | no |
+| `240.0.0.0/4` | Reserved, limited broadcast | yes | yes | yes |
+| `::/128` | Unspecified | yes | yes | yes |
+| `::1/128` | Loopback | yes | yes | yes |
+| `::/96` | IPv4-compatible, deprecated (RFC 4291) | yes | yes | **partly** |
+| `::ffff:0:0:0/96` | IPv4-translated (RFC 2765) | no | no | **no** |
+| `::ffff:0:0/96` | IPv4-mapped: embedded IPv4 decides | yes | yes | n/a |
+| `64:ff9b::/96` | NAT64 well-known prefix: embedded IPv4 decides | yes | yes | n/a |
+| `64:ff9b:1::/48` | NAT64 local-use (RFC 8215) | yes | yes | no |
+| `100::/64` | Discard-only (RFC 6666) | no | yes | yes |
+| `100:0:0:1::/64` | Dummy prefix (RFC 9780) | no | no | **no** |
+| `2001::/23` | IETF protocol assignments (RFC 2928) | no | no | yes |
+| `2001::/32` | Teredo (RFC 4380) | yes | yes | yes |
+| `2001:2::/48` | Benchmarking (RFC 5180) | yes | yes | yes |
+| `2001:db8::/32` | Documentation (RFC 3849) | yes | yes | yes |
+| `2002::/16` | 6to4: embedded IPv4 decides | yes | yes | n/a |
+| `3fff::/20` | Documentation (RFC 9637) | no | no | **no** |
+| `5f00::/16` | SRv6 SIDs (RFC 9602) | no | no | **no** |
+| `fc00::/7` | Unique local (RFC 4193) | yes | yes | yes |
+| `fe80::/10` | Link-local | yes | yes | yes |
+| `fec0::/10` | Site-local, deprecated (RFC 3879) | yes | yes | no |
+| `ff00::/8` | Multicast | no | yes | no |
+
+Every row is in `MINIMUM_BLOCKED_SUBNETS`. "PHP filter flags" shows which ranges the filter flags alone reject. The
+bold rows were let through before 1.6.0: `192.88.99.0/24`, `100:0:0:1::/64`, `3fff::/20`, `5f00::/16`, and `::/96`
+written in hexadecimal (`::7f00:1`; the flags only reject the dotted spelling `::127.0.0.1`), and IPv4-translated
+`::ffff:0:a9fe:a9fe`. The other "no" rows
+were already refused by explicit checks. Globally reachable special-purpose ranges stay valid: AS112
+`192.31.196.0/24` and `192.175.48.0/24`, and AMT `192.52.193.0/24`. Inside `2001::/23`, the flags already refused the
+reachable sub-ranges (`2001:3::/32`, `2001:4:112::/48`, `2001:20::/28`, `2001:30::/28`) before 1.6.0; that is
+unchanged.
+
+Cloud metadata (`169.254.0.0/16`, `100.100.100.200`, `fd00:ec2::254`, `fe80::/10`) is a separate check that stays
+blocked when `allow_private` is true.
 
 ## What the caller must still do
 

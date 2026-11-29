@@ -22,7 +22,7 @@ This bundle is **FrankenPHP worker mode friendly**, including when `reset_kernel
 ## Features
 
 - Rejects schemes other than `http` and `https`.
-- Blocks loopback, RFC1918, link-local, unique-local, and other addresses PHP marks private or reserved.
+- Blocks loopback, RFC1918, link-local, unique-local, and every other address PHP marks private, reserved, or not globally reachable, plus every subnet of Symfony's `IpUtils::PRIVATE_SUBNETS` merged with a bundle minimum list ([full list](docs/SECURITY.md#blocked-address-ranges)).
 - Blocks cloud metadata even when `allow_private` is true, including decimal, octal, hex, shorthand (`127.1`-style), and IPv4-mapped forms. Hostnames resolving to metadata are blocked when `resolve_dns` is true.
 - Optional runtime private-URL switch: `allow_private_resolver` points at your `AllowPrivateResolverInterface` service, read on every `RuntimeOutboundUrlGuard` call.
 - Optional DNS resolution with an HttpClient `resolve` pin (IPv4 preferred) and a configurable socket timeout.
