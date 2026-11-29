@@ -1,12 +1,12 @@
 # Code inventory — 001-baseline
 
-**Last audited:** 2026-11-16  
+**Last audited:** 2026-11-29  
 **Package:** `nowo-tech/outbound-url-guard-bundle`  
 **Production units:** 17 (every file tracked under `src/`)  
 **Mapped:** 17  
 **Unmapped:** 0
 
-Audit: `git ls-files src | wc -l` must equal the mapped count below. Files added by [002](../002-runtime-allow-private/) are listed here too (the baseline inventory is canonical).
+Audit: `git ls-files src | wc -l` must equal the mapped count below. Files added by [002](../002-runtime-allow-private/) are listed here too, and [003](../003-blocked-subnets/) extends `PrivateNetworkTarget` (the baseline inventory is canonical).
 
 ## Bundle
 
@@ -48,7 +48,7 @@ Audit: `git ls-files src | wc -l` must equal the mapped count below. Files added
 | --- | --- | --- |
 | `src/Dns/HostnameDnsLookupInterface.php` | DNS and network | FR-DNS-002 |
 | `src/Dns/HostnameDnsLookup.php` | DNS and network | FR-DNS-001, FR-WORKER-001, FR-WORKER-002, FR-WORKER-003 |
-| `src/Network/PrivateNetworkTarget.php` | DNS and network | FR-NET-001, FR-WORKER-002 |
+| `src/Network/PrivateNetworkTarget.php` | DNS and network (003) | FR-NET-001, FR-SUB-001..FR-SUB-004, FR-WORKER-002 |
 
 ## Coverage summary
 

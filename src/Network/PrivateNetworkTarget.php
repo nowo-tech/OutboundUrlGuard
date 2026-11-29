@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Nowo\OutboundUrlGuardBundle\Network;
 
+use Symfony\Component\HttpFoundation\IpUtils;
+
 use function count;
 use function defined;
 use function function_exists;
+use function intdiv;
 use function is_string;
 use function ord;
 use function strlen;
@@ -27,18 +30,67 @@ use const INTL_IDNA_VARIANT_UTS46;
 /**
  * Private, reserved, and cloud-metadata checks shared by every outbound URL policy.
  *
- * Every address that is not globally reachable (RFC 6890 special-purpose
- * registries, PHP FILTER_FLAG_GLOBAL_RANGE) is blocked, plus multicast,
- * deprecated site-local fec0::/10 and local-use NAT64 64:ff9b:1::/48, which that
- * flag lets through. Alibaba metadata 100.100.100.200 and AWS IPv6 metadata
- * fd00:ec2::254 are matched explicitly. Every IPv4 spelling curl accepts
- * (inet_aton style: decimal, octal, or hex parts, shorthand such as 127.1,
- * 32-bit integers such as 2852039166 or 0xa9fea9fe) and the IPv4 embedded in
- * IPv4-mapped, NAT64 (64:ff9b::/96) and 6to4 (2002::/16) IPv6 are reduced to a
- * canonical dotted address before the check.
+ * An address is blocked when PHP's filter flags reject it (FILTER_FLAG_NO_PRIV_RANGE,
+ * FILTER_FLAG_NO_RES_RANGE, FILTER_FLAG_GLOBAL_RANGE: every address that is not
+ * globally reachable per the RFC 6890 special-purpose registries) or when it lies
+ * in one of the blocked subnets: Symfony's IpUtils::PRIVATE_SUBNETS merged with
+ * the bundle minimum list MINIMUM_BLOCKED_SUBNETS (a superset, so hosts on a
+ * Symfony release whose constant lacks newer ranges are protected too). Alibaba
+ * metadata 100.100.100.200 and AWS IPv6 metadata fd00:ec2::254 are matched
+ * explicitly. Every IPv4 spelling curl accepts (inet_aton style: decimal, octal,
+ * or hex parts, shorthand such as 127.1, 32-bit integers such as 2852039166 or
+ * 0xa9fea9fe) and the IPv4 embedded in IPv4-mapped, NAT64 (64:ff9b::/96) and
+ * 6to4 (2002::/16) IPv6 are reduced to a canonical dotted address before the check.
  */
 final class PrivateNetworkTarget
 {
+    /**
+     * Bundle-side minimum of blocked subnets, merged with IpUtils::PRIVATE_SUBNETS.
+     *
+     * Superset of the Symfony 8.2 constant (which already covers 7.4 and 8.1) plus
+     * IPv6 prefixes the IANA special-purpose registry marks as not globally
+     * reachable. The IPv4-mapped, 6to4 and NAT64 /96 entries are listed for
+     * completeness: those addresses are classified by their embedded IPv4.
+     *
+     * @var list<string>
+     */
+    public const MINIMUM_BLOCKED_SUBNETS = [
+        '0.0.0.0/8',       // "This network" (RFC 791, RFC 1122)
+        '10.0.0.0/8',      // Private use (RFC 1918)
+        '100.64.0.0/10',   // Shared address space, CGNAT (RFC 6598)
+        '127.0.0.0/8',     // Loopback (RFC 1122)
+        '169.254.0.0/16',  // Link-local (RFC 3927)
+        '172.16.0.0/12',   // Private use (RFC 1918)
+        '192.0.0.0/24',    // IETF protocol assignments (RFC 6890)
+        '192.0.2.0/24',    // Documentation TEST-NET-1 (RFC 5737)
+        '192.88.99.0/24',  // 6to4 relay anycast (RFC 3068, deprecated by RFC 7526)
+        '192.168.0.0/16',  // Private use (RFC 1918)
+        '198.18.0.0/15',   // Benchmarking (RFC 2544)
+        '198.51.100.0/24', // Documentation TEST-NET-2 (RFC 5737)
+        '203.0.113.0/24',  // Documentation TEST-NET-3 (RFC 5737)
+        '224.0.0.0/4',     // Multicast (RFC 5771)
+        '240.0.0.0/4',     // Reserved and limited broadcast (RFC 1112, RFC 919)
+        '::/128',          // Unspecified (RFC 4291)
+        '::1/128',         // Loopback (RFC 4291)
+        '::/96',           // IPv4-compatible, deprecated (RFC 4291)
+        '::ffff:0:0/96',   // IPv4-mapped (RFC 4291), classified by the embedded IPv4
+        '64:ff9b::/96',    // NAT64 well-known prefix (RFC 6052), classified by the embedded IPv4
+        '64:ff9b:1::/48',  // NAT64 local-use prefix (RFC 8215)
+        '100::/64',        // Discard-only (RFC 6666)
+        '100:0:0:1::/64',  // Dummy prefix (RFC 9780)
+        '2001::/23',       // IETF protocol assignments (RFC 2928), includes Teredo and benchmarking
+        '2001::/32',       // Teredo (RFC 4380)
+        '2001:2::/48',     // Benchmarking (RFC 5180)
+        '2001:db8::/32',   // Documentation (RFC 3849)
+        '2002::/16',       // 6to4 (RFC 3056), classified by the embedded IPv4
+        '3fff::/20',       // Documentation (RFC 9637)
+        '5f00::/16',       // SRv6 SIDs (RFC 9602)
+        'fc00::/7',        // Unique local (RFC 4193)
+        'fe80::/10',       // Link-local (RFC 4291)
+        'fec0::/10',       // Site-local, deprecated (RFC 3879)
+        'ff00::/8',        // Multicast (RFC 4291)
+    ];
+
     /**
      * True for localhost, metadata names, and reserved suffixes.
      *
@@ -124,12 +176,14 @@ final class PrivateNetworkTarget
     /**
      * True for every address that is not globally reachable: loopback, RFC1918,
      * CGNAT 100.64.0.0/10, link-local, unique-local, documentation, benchmarking,
-     * multicast, unspecified, reserved, and invalid IPs. IPv4 embedded in mapped,
-     * NAT64, or 6to4 IPv6 is classified as the embedded IPv4.
+     * multicast, unspecified, reserved, relay, and invalid IPs. IPv4 embedded in
+     * mapped, NAT64, or 6to4 IPv6 is classified as the embedded IPv4.
      *
-     * @param string $ip address or integer host
+     * @param string       $ip               address or integer host
+     * @param list<string> $frameworkSubnets framework subnets merged with MINIMUM_BLOCKED_SUBNETS (tests pass
+     *                                       another Symfony release's list)
      */
-    public static function isBlockedIp(string $ip): bool
+    public static function isBlockedIp(string $ip, array $frameworkSubnets = IpUtils::PRIVATE_SUBNETS): bool
     {
         if (false === filter_var($ip, FILTER_VALIDATE_IP)) {
             return true;
@@ -146,15 +200,83 @@ final class PrivateNetworkTarget
         }
 
         $packed = (string) @inet_pton($canonical);
-        if (4 === strlen($packed)) {
-            // 224.0.0.0/4 multicast.
-            return 0xE0 === (ord($packed[0]) & 0xF0);
+        foreach (self::blockedSubnets($frameworkSubnets) as $subnet) {
+            if (self::subnetContains($subnet, $packed)) {
+                return true;
+            }
         }
 
-        // ff00::/8 multicast, fec0::/10 deprecated site-local, 64:ff9b:1::/48 local-use NAT64.
-        return 0xFF === ord($packed[0])
-            || (0xFE === ord($packed[0]) && 0xC0 === (ord($packed[1]) & 0xC0))
-            || str_starts_with($packed, "\x00\x64\xFF\x9B\x00\x01");
+        return false;
+    }
+
+    /**
+     * MINIMUM_BLOCKED_SUBNETS merged with the framework list, normalised (compressed
+     * lowercase network address and prefix length) and without duplicates. Entries
+     * that are not a valid CIDR or address are ignored.
+     *
+     * @param list<string> $frameworkSubnets defaults to Symfony's IpUtils::PRIVATE_SUBNETS
+     *
+     * @return list<string>
+     */
+    public static function blockedSubnets(array $frameworkSubnets = IpUtils::PRIVATE_SUBNETS): array
+    {
+        $subnets = [];
+        foreach ([...self::MINIMUM_BLOCKED_SUBNETS, ...$frameworkSubnets] as $subnet) {
+            $normalized = self::normalizeSubnet($subnet);
+            if (null !== $normalized) {
+                $subnets[$normalized] = true;
+            }
+        }
+
+        return array_keys($subnets);
+    }
+
+    /**
+     * "address/prefix" with the address in inet_ntop() form, or null when invalid.
+     * A bare address is a single-host subnet.
+     */
+    private static function normalizeSubnet(string $subnet): ?string
+    {
+        $parts = explode('/', $subnet, 2);
+        $packed = @inet_pton(strtolower(trim($parts[0])));
+        if (false === $packed) {
+            return null;
+        }
+
+        $max = 8 * strlen($packed);
+        $bits = $parts[1] ?? (string) $max;
+        if (!ctype_digit($bits) || (int) $bits > $max) {
+            return null;
+        }
+
+        return inet_ntop($packed).'/'.(int) $bits;
+    }
+
+    /**
+     * True when the packed address lies in the normalised subnet (same family only).
+     */
+    private static function subnetContains(string $subnet, string $packed): bool
+    {
+        [$address, $bits] = explode('/', $subnet, 2);
+        $network = (string) inet_pton($address);
+        if (strlen($network) !== strlen($packed)) {
+            return false;
+        }
+
+        $bits = (int) $bits;
+        $bytes = intdiv($bits, 8);
+        if (0 !== substr_compare($network, $packed, 0, $bytes)) {
+            return false;
+        }
+
+        $rest = $bits % 8;
+        if (0 === $rest) {
+            return true;
+        }
+
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+
+        return (ord($network[$bytes]) & $mask) === (ord($packed[$bytes]) & $mask);
     }
 
     /**

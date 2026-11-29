@@ -61,6 +61,7 @@ jobs:
           composer require \
             symfony/config:^${{ matrix.symfony }} \
             symfony/dependency-injection:^${{ matrix.symfony }} \
+            symfony/http-foundation:^${{ matrix.symfony }} \
             symfony/http-kernel:^${{ matrix.symfony }} \
             symfony/process:^${{ matrix.symfony }} \
             symfony/yaml:^${{ matrix.symfony }} \

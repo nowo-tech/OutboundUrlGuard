@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.6.0](#to-160)
 - [To 1.5.0](#to-150)
 - [To 1.5.0](#to-150-1)
 - [To 1.4.0](#to-140)
@@ -17,6 +18,19 @@
 - [From nothing to 1.0.0](#from-nothing-to-100)
 
 ## Unreleased
+
+## To 1.6.0
+
+From **1.5.0**:
+
+```bash
+composer update nowo-tech/outbound-url-guard-bundle
+```
+
+Nothing to change in code or config. URLs whose host is (or resolves to) an address in `192.88.99.0/24`,
+`100:0:0:1::/64`, `3fff::/20`, `5f00::/16` or the deprecated IPv4-compatible `::/96` (any spelling), including the IPv4-mapped, NAT64 and 6to4 forms of `192.88.99.0/24`, are
+now unsafe. None of them is a normal destination for a webhook. Ranges a later Symfony release adds to
+`IpUtils::PRIVATE_SUBNETS` are refused once you update Symfony.
 
 ## To 1.5.0
 
