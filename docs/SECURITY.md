@@ -98,6 +98,7 @@ is not (it embeds `8.8.8.8`).
 | `::/128` | Unspecified | yes | yes | yes |
 | `::1/128` | Loopback | yes | yes | yes |
 | `::/96` | IPv4-compatible, deprecated (RFC 4291) | yes | yes | **partly** |
+| `::ffff:0:0:0/96` | IPv4-translated (RFC 2765) | no | no | **no** |
 | `::ffff:0:0/96` | IPv4-mapped: embedded IPv4 decides | yes | yes | n/a |
 | `64:ff9b::/96` | NAT64 well-known prefix: embedded IPv4 decides | yes | yes | n/a |
 | `64:ff9b:1::/48` | NAT64 local-use (RFC 8215) | yes | yes | no |
@@ -117,7 +118,8 @@ is not (it embeds `8.8.8.8`).
 
 Every row is in `MINIMUM_BLOCKED_SUBNETS`. "PHP filter flags" shows which ranges the filter flags alone reject. The
 bold rows were let through before 1.6.0: `192.88.99.0/24`, `100:0:0:1::/64`, `3fff::/20`, `5f00::/16`, and `::/96`
-written in hexadecimal (`::7f00:1`; the flags only reject the dotted spelling `::127.0.0.1`). The other "no" rows
+written in hexadecimal (`::7f00:1`; the flags only reject the dotted spelling `::127.0.0.1`), and IPv4-translated
+`::ffff:0:a9fe:a9fe`. The other "no" rows
 were already refused by explicit checks. Globally reachable special-purpose ranges stay valid: AS112
 `192.31.196.0/24` and `192.175.48.0/24`, and AMT `192.52.193.0/24`. Inside `2001::/23`, the flags already refused the
 reachable sub-ranges (`2001:3::/32`, `2001:4:112::/48`, `2001:20::/28`, `2001:30::/28`) before 1.6.0; that is

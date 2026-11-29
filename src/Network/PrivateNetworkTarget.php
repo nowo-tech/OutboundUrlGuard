@@ -73,6 +73,7 @@ final class PrivateNetworkTarget
         '::/128',          // Unspecified (RFC 4291)
         '::1/128',         // Loopback (RFC 4291)
         '::/96',           // IPv4-compatible, deprecated (RFC 4291)
+        '::ffff:0:0:0/96', // IPv4-translated (RFC 2765, SIIT), never routed as such
         '::ffff:0:0/96',   // IPv4-mapped (RFC 4291), classified by the embedded IPv4
         '64:ff9b::/96',    // NAT64 well-known prefix (RFC 6052), classified by the embedded IPv4
         '64:ff9b:1::/48',  // NAT64 local-use prefix (RFC 8215)

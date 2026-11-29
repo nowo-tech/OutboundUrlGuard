@@ -29,7 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (a superset of the Symfony 8.2 list, so hosts on Symfony 7.4 / 8.1 are covered too). Newly refused: the deprecated
   6to4 relay anycast prefix `192.88.99.0/24` (also inside IPv4-mapped, NAT64 and 6to4 addresses), the dummy prefix
   `100:0:0:1::/64`, IPv6 documentation `3fff::/20`, SRv6 SIDs `5f00::/16`, and IPv4-compatible `::/96` addresses
-  written in hexadecimal (`[::7f00:1]`; only the dotted spelling `[::127.0.0.1]` was refused). Public addresses are
+  written in hexadecimal (`[::7f00:1]`; only the dotted spelling `[::127.0.0.1]` was refused), and IPv4-translated
+  `::ffff:0:0:0/96` addresses (`[::ffff:0:a9fe:a9fe]`). Public addresses are
   unchanged. See
   [Blocked address ranges](SECURITY.md#blocked-address-ranges).
 

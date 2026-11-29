@@ -105,6 +105,15 @@ final class BlockedSubnetsTest extends TestCase
         }
     }
 
+    public function testIpv4TranslatedAddressesAreBlocked(): void
+    {
+        foreach (['::ffff:0:a9fe:a9fe', '::ffff:0:808:808', '::ffff:0:7f00:1', '::ffff:0:0:0', '::ffff:0:ffff:ffff'] as $ip) {
+            self::assertTrue(PrivateNetworkTarget::isBlockedIp($ip), $ip);
+        }
+        self::assertFalse(PrivateNetworkTarget::isBlockedIp('::ffff:8.8.8.8'));
+        self::assertFalse(PrivateNetworkTarget::isBlockedIp('64:ff9b::808:808'));
+    }
+
     public function testGuardRefusesRelayRangeLiterals(): void
     {
         $guard = new OutboundUrlGuard(allowPrivate: false, resolveDns: false);
