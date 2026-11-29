@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.6.0] - 2026-11-29](#160---2026-11-29)
 - [[1.5.0] - 2026-11-10](#150---2026-11-10)
 - [[1.4.0] - 2026-11-08](#140---2026-11-08)
 - [[1.3.0] - 2026-10-26](#130---2026-10-26)
@@ -21,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [[1.0.0] - 2026-09-18](#100---2026-09-18)
 
 ## [Unreleased]
+
+## [1.6.0] - 2026-11-29
 
 ### Security
 
@@ -54,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Documentation
 
 - Spec Kit baseline (REQ-SPECKIT-003): `specs/001-baseline` maps the 1.5 ports `OutboundUrlGuardInterface` and `HostnameDnsLookupInterface` and the `DnsLookupClassPass` compile check (17/17 units).
+
+[1.6.0]: https://github.com/nowo-tech/OutboundUrlGuard/releases/tag/v1.6.0
 
 ## [1.5.0] - 2026-11-10
 
@@ -222,6 +227,6 @@ Dependency refresh, wave-1 docs, PHPStan CI job, release-check starts with ensur
 - AI security audit recorded **2026-09-18**: Pass (good), overall risk Low. No open Critical or High findings.
 - CI fails on direct Symfony deprecations (`SYMFONY_DEPRECATIONS_HELPER=max[direct]=0`) and runs `composer audit --locked`.
 
-[Unreleased]: https://github.com/nowo-tech/OutboundUrlGuard/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/nowo-tech/OutboundUrlGuard/compare/v1.6.0...HEAD
 [1.0.1]: https://github.com/nowo-tech/OutboundUrlGuard/releases/tag/v1.0.1
 [1.0.0]: https://github.com/nowo-tech/OutboundUrlGuard/releases/tag/v1.0.0
