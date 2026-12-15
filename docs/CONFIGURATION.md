@@ -25,6 +25,19 @@ Each call can override the boolean defaults:
 $guard->inspect($url, allowPrivate: true, resolveDns: false);
 ```
 
+## Runtime settings (REQ-RUNTIME-004)
+
+No setting of this bundle can be stored in the database: every key is a security control or wiring that must be fixed before any database read. The one value that hosts legitimately switch at runtime, "allow private URLs", already has its own hook: `allow_private_resolver` (see [Runtime private-URL switch](#runtime-private-url-switch)), which the host may back with its own setting store.
+
+| Key | Class | DB-capable | Why env-only |
+| --- | --- | --- | --- |
+| `allow_private` | security control | no | Opens loopback and RFC1918 targets (SSRF surface). Hosts that need a runtime switch use `allow_private_resolver`. |
+| `allow_private_resolver` | compile-time wiring | no | Service id fixed at container build. |
+| `resolve_dns` | security control | no | Turning it off stops detection of hostnames that resolve to private or metadata addresses. |
+| `dns_timeout` | security control / resource limit | no | Bounds the DNS child process; a stored value could stall every outbound check. |
+| `php_binary` | bootstrap | no | Which program runs the DNS child process. |
+| `dns_lookup` | compile-time wiring | no | Service id fixed at container build; meant for tests. |
+
 ## Runtime private-URL switch
 
 When "allow private URLs" is an operator setting, implement the resolver on the service that reads it:

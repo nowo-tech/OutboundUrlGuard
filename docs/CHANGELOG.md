@@ -23,6 +23,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- REQ-RUNTIME-004: CONFIGURATION.md lists every setting with its class and why it stays env-only. No setting is database-capable; the runtime "allow private URLs" switch stays the existing `allow_private_resolver` hook.
+
 ## [1.6.0] - 2026-11-29
 
 ### Security
