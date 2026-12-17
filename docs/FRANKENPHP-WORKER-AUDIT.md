@@ -13,6 +13,7 @@
 - [Execution model assumed](#execution-model-assumed)
 - [Summary](#summary)
 - [Services reviewed](#services-reviewed)
+- [Kept-alive container test](#kept-alive-container-test)
 - [Findings](#findings)
   - [Closed by design — DNS cannot pin a worker indefinitely](#closed-by-design--dns-cannot-pin-a-worker-indefinitely)
 - [Usage recommendations in worker mode](#usage-recommendations-in-worker-mode)

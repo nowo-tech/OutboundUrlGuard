@@ -15,6 +15,8 @@
 - [Reporting](#reporting)
 - [Release security checklist (12.4.1)](#release-security-checklist-1241)
 - [AI security audit](#ai-security-audit)
+  - [2026-10-26 re-audit](#2026-10-26-re-audit)
+  - [2026-09-18 audit](#2026-09-18-audit)
 
 ## Scope
 
