@@ -1,5 +1,12 @@
 # Configuration
 
+## Table of contents
+
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
+- [Runtime private-URL switch](#runtime-private-url-switch)
+- [Fixed DNS answers in tests](#fixed-dns-answers-in-tests)
+- [Timeout hierarchy (FrankenPHP / FPM)](#timeout-hierarchy-frankenphp--fpm)
+
 ```yaml
 nowo_outbound_url_guard:
     allow_private: false
