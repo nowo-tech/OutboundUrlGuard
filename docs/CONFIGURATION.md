@@ -45,6 +45,12 @@ No setting of this bundle can be stored in the database: every key is a security
 | `php_binary` | string\|null | `null` (auto-detected) | no | yes | **security control**: which program runs the DNS child process |
 | `dns_lookup` | string\|null | `null` (the bundled `HostnameDnsLookup`) | no | yes | compile-time wiring: service id, fixed when the container is built; meant for tests |
 
+**Named exception (REQ-RUNTIME-004 rule 6):** a host can already change "allow private URLs" at runtime through an
+`AllowPrivateResolverInterface`, so this one control stays switchable. It fails closed: the bundle catches nothing from
+the resolver, so when the resolver throws, the check throws too and no URL is accepted. Return `false` when your stored
+value is missing or invalid. Whatever the resolver returns, cloud metadata stays blocked within the limits described for
+`allow_private` and `resolve_dns`. It is the only exception of this bundle.
+
 The bundle owns no secret and stores nothing.
 
 ## Runtime private-URL switch
