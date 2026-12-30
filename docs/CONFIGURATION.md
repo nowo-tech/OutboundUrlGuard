@@ -36,14 +36,22 @@ $guard->inspect($url, allowPrivate: true, resolveDns: false);
 
 No setting of this bundle can be stored in the database: every key is a security control or wiring that must be fixed before any database read. The one value that hosts legitimately switch at runtime, "allow private URLs", already has its own hook: `allow_private_resolver` (see [Runtime private-URL switch](#runtime-private-url-switch)), which the host may back with its own setting store.
 
-| Key | Class | DB-capable | Why env-only |
-| --- | --- | --- | --- |
-| `allow_private` | security control | no | Opens loopback and RFC1918 targets (SSRF surface). Hosts that need a runtime switch use `allow_private_resolver`. |
-| `allow_private_resolver` | compile-time wiring | no | Service id fixed at container build. |
-| `resolve_dns` | security control | no | Turning it off stops detection of hostnames that resolve to private or metadata addresses. |
-| `dns_timeout` | security control / resource limit | no | Bounds the DNS child process; a stored value could stall every outbound check. |
-| `php_binary` | bootstrap | no | Which program runs the DNS child process. |
-| `dns_lookup` | compile-time wiring | no | Service id fixed at container build; meant for tests. |
+| Key | Type | Default | Secret | Env-only | Why env-only |
+| --- | --- | --- | --- | --- | --- |
+| `allow_private` | bool | `false` | no | yes | **security control**: opens loopback and RFC1918 targets (SSRF surface); hosts that need a runtime switch use `allow_private_resolver` |
+| `allow_private_resolver` | string\|null | `null` (the static `allow_private` value) | no | yes | compile-time wiring: service id, fixed when the container is built |
+| `resolve_dns` | bool | `true` | no | yes | **security control**: turning it off stops detection of hostnames that resolve to private or metadata addresses |
+| `dns_timeout` | float (≥ 0.1, s) | `2.0` | no | yes | **security control** and resource limit: bounds the DNS child process; a stored value could stall every outbound check |
+| `php_binary` | string\|null | `null` (auto-detected) | no | yes | **security control**: which program runs the DNS child process |
+| `dns_lookup` | string\|null | `null` (the bundled `HostnameDnsLookup`) | no | yes | compile-time wiring: service id, fixed when the container is built; meant for tests |
+
+**Named exception (REQ-RUNTIME-004 rule 6):** a host can already change "allow private URLs" at runtime through an
+`AllowPrivateResolverInterface`, so this one control stays switchable. It fails closed: the bundle catches nothing from
+the resolver, so when the resolver throws, the check throws too and no URL is accepted. Return `false` when your stored
+value is missing or invalid. Whatever the resolver returns, cloud metadata stays blocked within the limits described for
+`allow_private` and `resolve_dns`. It is the only exception of this bundle.
+
+The bundle owns no secret and stores nothing.
 
 ## Runtime private-URL switch
 
