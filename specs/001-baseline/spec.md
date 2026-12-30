@@ -101,7 +101,7 @@ Config root: `nowo_outbound_url_guard`. Main surface: `OutboundUrlGuard`; runtim
 ## Assumptions
 
 - The caller sends the request itself, applies the returned `resolve` option and does not follow redirects without inspecting the new URL.
-- PHP can start a child process when DNS resolution is enabled.
+- The `dns_timeout` bound needs a PHP CLI child process. Without one (`php_binary` empty, no CLI found or the process cannot run), lookups run in-process with no deadline.
 
 ## Success criteria
 
