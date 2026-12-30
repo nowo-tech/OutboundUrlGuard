@@ -2,7 +2,8 @@
 
 **Package:** `nowo-tech/outbound-url-guard-bundle`  
 **Status:** Implemented (1.0.1)  
-**Last updated:** 2026-09-24
+**Last updated:** 2026-09-24  
+**Integrator specification:** [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs/SPEC-DRIVEN-DEVELOPMENT.md) (integrator docs: [installation](../../docs/INSTALLATION.md), [configuration](../../docs/CONFIGURATION.md), [usage](../../docs/USAGE.md))
 
 ## Product summary
 
@@ -12,26 +13,26 @@ Config root: `nowo_outbound_url_guard`. Main surface: `OutboundUrlGuard`; runtim
 
 ## User scenarios
 
-### US-01 — Block a stored webhook that points at metadata
+### US-01 — Block a stored webhook that points at metadata (P1)
 
 - **Given** `allow_private` is true or false
 - **When** the caller inspects `http://169.254.169.254/latest/meta-data` or `http://2852039166/latest/meta-data`
 - **Then** the decision is unsafe
 
-### US-02 — Allow a Docker hub name
+### US-02 — Allow a Docker hub name (P2)
 
 - **Given** `resolve_dns` is false
 - **When** the caller inspects `http://mercure/.well-known/mercure`
 - **Then** the decision is valid and no DNS lookup runs
 - **And** a literal private IP is still unsafe
 
-### US-03 — Pin a public hostname
+### US-03 — Pin a public hostname (P1)
 
 - **Given** DNS returns `1.1.1.1` and no private address
 - **When** the caller asks for `httpClientOptions()`
 - **Then** the options contain `resolve[host] = 1.1.1.1` (IPv4 preferred when both families are public)
 
-### US-04 — Bound DNS
+### US-04 — Bound DNS (P2)
 
 - **Given** `dns_timeout` is `2`
 - **When** a lookup runs
@@ -91,6 +92,16 @@ Config root: `nowo_outbound_url_guard`. Main surface: `OutboundUrlGuard`; runtim
 - **FR-WORKER-002**: No static mutable properties, static locals, `putenv`, persistent `ini_set`, superglobal writes, or request-scoped captures on the decision path.
 - **FR-WORKER-003**: DNS lookups never cache pins on the service. Each call creates a short-lived Process and discards it.
 - **FR-WORKER-004**: PHPStan includes FrankenPHP `ruleset-classic`, `ruleset-worker-strict`, and `ruleset-hardening` with zero errors.
+
+## Key entities
+
+- **`OutboundUrlDecision`**: the result of inspecting one URL (`OutboundUrlResult`, a message and, when resolved, the DNS pin).
+- **`HostnameDnsLookupInterface`**: the port that supplies the addresses of a hostname.
+
+## Assumptions
+
+- The caller sends the request itself, applies the returned `resolve` option and does not follow redirects without inspecting the new URL.
+- The `dns_timeout` bound needs a PHP CLI child process. Without one (`php_binary` empty, no CLI found or the process cannot run), lookups run in-process with no deadline.
 
 ## Success criteria
 
